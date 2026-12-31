@@ -13,9 +13,11 @@
 </head>
 <body>
 <main>
+  <div id="titleBadge" class="title-badge" hidden></div>
   <div class="summary">
     <div><b id="streak">0</b><small>連続日数</small></div>
     <div><b id="monthDays">0</b><small>今月の日数</small></div>
+    <div><b id="coins">0</b><small>🪙 コイン</small></div>
     <div><b id="timerBadge">--</b><small>休憩タイマー</small></div>
   </div>
 
@@ -60,6 +62,25 @@
   <details id="statsBox">
     <summary>月間の集計</summary>
     <div id="stats"></div>
+  </details>
+
+  <details id="gachaBox">
+    <summary>🎰 ガチャ</summary>
+    <div class="gacha">
+      <p class="note">コイン: 種目ごとに 5〜25、トレーニングした日 +10、自己ベスト +10。</p>
+      <h4>今日のメニューガチャ（無料）</h4>
+      <p class="note">最近やっていない部位ほど出やすくなります。</p>
+      <button id="menuGacha" class="primary">メニューを引く</button>
+      <ul id="menuResult"></ul>
+      <h4>アイテムガチャ　所持 🪙<span id="coinBalance">0</span></h4>
+      <div class="presets">
+        <button id="pull1">1回 (50🪙)</button>
+        <button id="pull10">10回 (450🪙)</button>
+      </div>
+      <ul id="itemResult"></ul>
+      <h4>コレクション</h4>
+      <ul id="collection"></ul>
+    </div>
   </details>
 
   <details id="chartBox">
@@ -146,6 +167,7 @@
     </div>
   </form>
 </dialog>
+<script src="game.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

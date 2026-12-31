@@ -34,7 +34,7 @@ function load() {
     const v2 = localStorage.getItem(KEY);
     if (v2) {
       const d = JSON.parse(v2);
-      return { entries: d.entries || {}, days: d.days || {} };
+      return { entries: d.entries || {}, days: d.days || {}, game: d.game };
     }
     const v1 = localStorage.getItem(OLD_KEY);
     if (v1) {
@@ -50,6 +50,7 @@ function load() {
 }
 
 let data = load();
+ensureGame();
 const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 
 const now = new Date();
@@ -270,7 +271,7 @@ function renderStats() {
     weeks.set(w, (weeks.get(w) || 0) + 1);
   });
   const weekCount = Math.ceil((new Date(year, month, 1).getDay() + new Date(year, month + 1, 0).getDate()) / 7);
-  for (let w = 1; w <= weekCount; w++) box.appendChild(barRow(`第${w}週`, weeks.get(w) || 0, 7, "#2563eb", "日"));
+  for (let w = 1; w <= weekCount; w++) box.appendChild(barRow(`第${w}週`, weeks.get(w) || 0, 7, "var(--accent)", "日"));
 }
 
 function renderChart() {
@@ -304,7 +305,7 @@ function renderChart() {
   svg.setAttribute("width", "100%");
   const line = document.createElementNS(NS, "polyline");
   line.setAttribute("fill", "none");
-  line.setAttribute("stroke", "#2563eb");
+  line.style.stroke = "var(--accent)";
   line.setAttribute("stroke-width", "2");
   line.setAttribute("points", pos.map((p) => p.join(",")).join(" "));
   svg.appendChild(line);
@@ -313,7 +314,7 @@ function renderChart() {
     c.setAttribute("cx", x);
     c.setAttribute("cy", y);
     c.setAttribute("r", 3);
-    c.setAttribute("fill", "#2563eb");
+    c.style.fill = "var(--accent)";
     svg.appendChild(c);
   });
   box.insertBefore(svg, note);
@@ -326,6 +327,7 @@ function render() {
   renderDetail();
   renderStats();
   renderChart();
+  renderGame();
 }
 
 function shiftMonth(delta) {
@@ -537,6 +539,14 @@ $("importFile").onchange = async (ev) => {
       });
     }
     Object.assign(data.days, incoming.days || {});
+    const g = incoming.game;
+    if (g && typeof g === "object") {
+      Object.entries(g.items || {}).forEach(([id, n]) => {
+        if (itemById(id)) data.game.items[id] = Math.max(data.game.items[id] || 0, Number(n) || 0);
+      });
+      data.game.spent = Math.max(data.game.spent, Number(g.spent) || 0);
+      data.game.bonus = Math.max(data.game.bonus, Number(g.bonus) || 0);
+    }
     save();
     render();
   } catch (e) {
@@ -544,6 +554,7 @@ $("importFile").onchange = async (ev) => {
   }
 };
 
+initGame();
 render();
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
