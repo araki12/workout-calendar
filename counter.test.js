@@ -48,3 +48,14 @@ assert.strictEqual(cheerMessage(3), "3");
 assert.strictEqual(cheerMessage(10, 10), "目標達成！お疲れさま！");
 
 console.log("ok");
+
+// 二重カウント対策: 大きな可動域の後の小さな揺れは数えない
+{
+  const c = new RepCounter({ smoothing: 1 });
+  let t = 0;
+  const feed = (arr) => arr.reduce((n, a) => n + (c.push(a, (t += 100)) ? 1 : 0), 0);
+  const full = [170, 150, 120, 90, 60, 90, 120, 150, 170];
+  assert.strictEqual(feed(full) + feed(full), 2);
+  assert.strictEqual(feed([170, 150, 130, 150, 170]), 0); // 浅い揺れ
+  assert.strictEqual(feed(full), 1);
+}

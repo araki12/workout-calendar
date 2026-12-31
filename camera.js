@@ -92,7 +92,7 @@ function jointAngles(lm, w, h) {
     const angles = [];
     for (const idx of def.sides) {
       const pts = idx.map(px);
-      if (pts.every((p) => p.v >= 0.5)) {
+      if (pts.every((p) => p.v >= 0.6)) {
         const a = angleDeg(...pts);
         if (a !== null) angles.push(a);
       }
@@ -102,8 +102,17 @@ function jointAngles(lm, w, h) {
   return out;
 }
 
-async function getPose() {
-  if (poseLandmarker) return poseLandmarker;
+let posePromise = null;
+// アプリ起動時に先読みしておき、カメラ開始時の待ち時間をなくす
+function getPose() {
+  posePromise ||= loadPose().catch((e) => {
+    posePromise = null;
+    throw e;
+  });
+  return posePromise;
+}
+
+async function loadPose() {
   const { PoseLandmarker, FilesetResolver } = await import(`${POSE_CDN}/vision_bundle.mjs`);
   const fileset = await FilesetResolver.forVisionTasks(`${POSE_CDN}/wasm`);
   poseConnections = PoseLandmarker.POSE_CONNECTIONS.filter((c) => c.start >= 11 && c.end >= 11);
@@ -178,7 +187,7 @@ function onFrame() {
       else if (phase === "rest") camStatus("休憩中…（準備ができたら「セット開始」）");
       else {
         camStatus("カウント中… 限界までどうぞ！");
-        if (multi.push(angles)) onRep();
+        if (multi.push(angles, performance.now())) onRep();
       }
     }
   }
@@ -200,7 +209,7 @@ async function startCamera() {
     $("camCanvas").classList.toggle("mirror", mirror);
     $("camCanvas").width = video.videoWidth;
     $("camCanvas").height = video.videoHeight;
-    camStatus("姿勢モデルを読み込み中…（初回のみ数秒かかります）");
+    if (!poseLandmarker) camStatus("姿勢モデルを読み込み中…");
     await getPose();
     if (!multi) newCounter();
     running = true;
@@ -257,7 +266,15 @@ function finishCamera() {
   $("camDialog").close();
 }
 
+function preloadPose() {
+  if (!navigator.onLine || !navigator.mediaDevices?.getUserMedia) return;
+  const go = () => getPose().catch(() => {});
+  if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 4000 });
+  else setTimeout(go, 1500);
+}
+
 function initCamera() {
+  preloadPose();
   $("camBtn").onclick = openCamera;
   $("camJoint").onchange = () => {
     newCounter();

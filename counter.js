@@ -1,6 +1,7 @@
 // 関節角度の往復から回数を数える。姿勢推定やDOMには依存しない純粋なロジック。
 class RepCounter {
-  constructor({ minRange = 40, reversal = 15, smoothing = 0.5 } = {}) {
+  constructor({ minRange = 40, reversal = 15, smoothing = 0.4, minInterval = 500 } = {}) {
+    this.minInterval = minInterval;
     this.minRange = minRange;
     this.reversal = reversal;
     this.smoothing = smoothing;
@@ -17,10 +18,13 @@ class RepCounter {
     this.lastPeak = null;
     this.pending = false;
     this.target = 0;
+    this.avgDepth = null;
+    this.lastRepT = -Infinity;
   }
 
   // 角度を1フレーム分入力し、1回完了したら true を返す
-  push(raw) {
+  // t: 時刻(ms)。省略時は連続カウントの間隔チェックをしない
+  push(raw, t = null) {
     const a = this.smoothed === null ? raw : this.smoothed + this.smoothing * (raw - this.smoothed);
     this.smoothed = a;
 
@@ -47,15 +51,23 @@ class RepCounter {
       this.ext = a;
     } else if (a - this.ext > this.reversal) {
       // 谷を確定。十分な可動域があれば、頂上近くまで戻った時点で1回とする
+      // 直近の可動域の半分に満たない小さな揺れは1回と数えない（二重カウント対策）
       const depth = this.lastPeak === null ? 0 : this.lastPeak - this.ext;
-      this.pending = depth >= this.minRange;
-      if (this.pending) this.target = this.ext + 0.8 * depth;
+      const need = Math.max(this.minRange, this.avgDepth === null ? 0 : 0.5 * this.avgDepth);
+      this.pending = depth >= need;
+      if (this.pending) {
+        this.target = this.ext + 0.8 * depth;
+        this.depth = depth;
+      }
       this.dir = 1;
       this.ext = a;
     }
 
     if (this.pending && a >= this.target) {
       this.pending = false;
+      if (t !== null && t - this.lastRepT < this.minInterval) return false;
+      this.avgDepth = this.avgDepth === null ? this.depth : 0.7 * this.avgDepth + 0.3 * this.depth;
+      if (t !== null) this.lastRepT = t;
       this.reps++;
       return true;
     }
@@ -72,12 +84,12 @@ class MultiRepCounter {
     this.reps = 0;
   }
 
-  push(angles) {
+  push(angles, t = null) {
     const keys = this.locked ? [this.locked] : Object.keys(this.counters);
     let rep = false;
     for (const k of keys) {
       if (typeof angles[k] !== "number") continue;
-      if (this.counters[k].push(angles[k]) && !rep) {
+      if (this.counters[k].push(angles[k], t) && !rep) {
         rep = true;
         this.locked = k;
       }
