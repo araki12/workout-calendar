@@ -1,5 +1,5 @@
-const CACHE = "workout-calendar-v3";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "game.js", "manifest.json", "icon-192.png", "icon-512.png"];
+const CACHE = "workout-calendar-v4";
+const ASSETS = ["./", "index.html", "style.css", "app.js", "game.js", "counter.js", "camera.js", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
@@ -15,7 +15,7 @@ self.addEventListener("activate", (e) => {
 
 // stale-while-revalidate
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(e.request);

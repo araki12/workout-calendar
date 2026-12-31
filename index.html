@@ -161,13 +161,49 @@
         <button type="button" data-target="sets" data-step="1" data-min="1">＋</button>
       </div>
     </div>
+    <button type="button" id="camBtn" class="cam-btn">📷 カメラで回数を数える</button>
     <div class="actions">
       <button type="button" id="cancel">キャンセル</button>
       <button type="submit" class="primary">保存</button>
     </div>
   </form>
 </dialog>
+<dialog id="camDialog">
+  <h3>📷 カメラで回数カウント</h3>
+  <p class="note">種目: <b id="camName"></b>　映像は端末内で処理され、送信・保存されません。</p>
+  <div class="camwrap">
+    <video id="camVideo" playsinline muted></video>
+    <canvas id="camCanvas"></canvas>
+    <div id="camCount">0</div>
+  </div>
+  <p id="camStatus" class="hint"></p>
+  <div class="camrow">
+    <label>判定する関節
+      <select id="camJoint">
+        <option value="auto">自動</option>
+        <option value="elbow">ひじ（腕立て・カール・プレス）</option>
+        <option value="knee">ひざ（スクワット・ランジ）</option>
+        <option value="hip">股関節（クランチ・デッドリフト）</option>
+        <option value="shoulder">肩（サイド/フロントレイズ）</option>
+      </select>
+    </label>
+    <label>目標回数
+      <input id="camTarget" type="number" min="1" value="10" inputmode="numeric">
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" id="camVoice" checked> 声で応援する</label>
+  <p id="camSets" class="note"></p>
+  <div class="actions wrap">
+    <button type="button" id="camFlip">カメラ切替</button>
+    <button type="button" id="camToggle" class="primary">開始</button>
+    <button type="button" id="camSet">セット終了</button>
+    <button type="button" id="camDone">完了して入力に反映</button>
+    <button type="button" id="camClose">閉じる</button>
+  </div>
+</dialog>
+<script src="counter.js"></script>
 <script src="game.js"></script>
+<script src="camera.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

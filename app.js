@@ -555,6 +555,7 @@ $("importFile").onchange = async (ev) => {
 };
 
 initGame();
+initCamera();
 render();
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
