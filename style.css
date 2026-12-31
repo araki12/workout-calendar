@@ -68,3 +68,26 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { width: auto; margin: 0; }
 .actions.wrap { flex-wrap: wrap; }
+main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+.tabbar button { flex: 1; border: none; border-radius: 0; background: transparent; padding: 8px 0 6px; font-size: .7rem; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tabbar button span { font-size: 1.3rem; }
+.tabbar button.active { color: var(--accent); font-weight: 700; }
+.page-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.page-head h2 { margin: 0; font-size: 1.2rem; }
+.coinpill { background: var(--card); border-radius: 20px; padding: 4px 12px; }
+.card { background: var(--card); border-radius: 10px; padding: 12px; margin-top: 12px; }
+.card h3 { margin: 0 0 8px; font-size: 1rem; }
+.summary.four { grid-template-columns: repeat(4, 1fr); }
+#statTitle { margin: 0; font-size: 1.05rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chips button { border-radius: 16px; padding: 4px 12px; font-size: .85rem; }
+.chips button.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.exitem { flex-direction: column; align-items: stretch; }
+.exitem .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.exitem .name { font-weight: 600; flex: 1; }
+.exitem .desc { font-size: .85rem; color: var(--muted); margin: 4px 0; }
+.exitem .meta { font-size: .8rem; color: var(--muted); }
+.exitem .btns { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.exinfo { background: var(--soft); border-radius: 6px; padding: 8px; margin-bottom: 12px; font-size: .85rem; }
+.exinfo div + div { margin-top: 4px; }

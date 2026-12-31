@@ -34,19 +34,19 @@ function load() {
     const v2 = localStorage.getItem(KEY);
     if (v2) {
       const d = JSON.parse(v2);
-      return { entries: d.entries || {}, days: d.days || {}, game: d.game };
+      return { entries: d.entries || {}, days: d.days || {}, game: d.game, exercises: d.exercises || [] };
     }
     const v1 = localStorage.getItem(OLD_KEY);
     if (v1) {
       const old = JSON.parse(v1);
       const entries = {};
       for (const [k, list] of Object.entries(old)) entries[k] = list.map(normalizeEntry);
-      return { entries, days: {} };
+      return { entries, days: {}, exercises: [] };
     }
   } catch {
     // 壊れたデータは空として扱う
   }
-  return { entries: {}, days: {} };
+  return { entries: {}, days: {}, exercises: [] };
 }
 
 let data = load();
@@ -121,6 +121,9 @@ function renderSummary() {
   $("streak").textContent = streak();
   const prefix = `${year}-${pad(month + 1)}-`;
   $("monthDays").textContent = sortedDates().filter((k) => k.startsWith(prefix)).length;
+  $("meDays").textContent = sortedDates().length;
+  $("meEntries").textContent = Object.values(data.entries).reduce((s, l) => s + l.length, 0);
+  $("meStreak").textContent = streak();
 }
 
 function renderCalendar() {
@@ -245,6 +248,7 @@ function barRow(label, value, max, color, suffix = "") {
 }
 
 function renderStats() {
+  $("statTitle").textContent = `${year}年${month + 1}月`;
   const box = $("stats");
   box.className = "stats";
   box.innerHTML = "";
@@ -345,31 +349,44 @@ function shiftMonth(delta) {
   renderStats();
   renderChart();
 }
-$("prev").onclick = () => shiftMonth(-1);
-$("next").onclick = () => shiftMonth(1);
+$("prev").onclick = $("statPrev").onclick = () => shiftMonth(-1);
+$("next").onclick = $("statNext").onclick = () => shiftMonth(1);
 
 // ---- 入力ダイアログ ----
+const NEW_EXERCISE = "__new__";
 $("category").innerHTML = CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
 const syncCustom = () => {
   $("customWrap").hidden = $("category").value !== "other";
 };
-$("category").onchange = syncCustom;
+const getExerciseName = () => ($("exercise").value === NEW_EXERCISE ? "" : $("exercise").value);
 
-function refreshNames() {
-  const names = new Set();
-  Object.values(data.entries).forEach((list) => list.forEach((e) => e.name && names.add(e.name)));
-  const dl = $("names");
-  dl.innerHTML = "";
-  [...names].sort().forEach((n) => {
-    const o = document.createElement("option");
-    o.value = n;
-    dl.appendChild(o);
-  });
+function fillExercises(category, selectName = "") {
+  const sel = $("exercise");
+  sel.innerHTML = "";
+  const add = (value, label) => sel.appendChild(new Option(label, value));
+  add("", "種目を選択…");
+  const list = exercisesFor(category);
+  list.forEach((e) => add(e.name, e.source === "custom" ? `${e.name} ★` : e.name));
+  const match = list.find((e) => norm(e.name) === norm(selectName));
+  if (selectName && !match) add(selectName, selectName);
+  add(NEW_EXERCISE, "＋ 新しい種目を追加…");
+  sel.value = selectName ? (match ? match.name : selectName) : "";
+}
+
+function updateExerciseInfo() {
+  const name = getExerciseName();
+  const ex = name ? findExercise(name) : null;
+  const joint = name ? jointOf(name, $("category").value) : null;
+  $("exInfo").hidden = !name;
+  $("exJoint").textContent = joint ? JOINT_LABELS[joint] : "";
+  $("exDesc").textContent = ex?.desc || "";
+  $("exDesc").hidden = !ex?.desc;
+  $("camBtn").hidden = !name || joint === "none";
 }
 
 function updateHint() {
   const hint = $("hint");
-  const last = lastRecord($("name").value, selected, editingId);
+  const last = lastRecord(getExerciseName(), selected, editingId);
   if (!last) {
     hint.hidden = true;
     return;
@@ -379,24 +396,57 @@ function updateHint() {
   hint.hidden = false;
 }
 
-$("name").addEventListener("input", () => {
-  updateHint();
-  if (editingId || $("reps").value || $("weight").value) return;
-  // 過去の種目名が選ばれたら部位・重量・回数・セット数を前回値で埋める
-  const n = norm($("name").value);
+// 過去に同じ種目を記録していれば、重量・回数・セット数を前回値で埋める
+function applyLastValues() {
+  const name = getExerciseName();
+  if (!name || editingId || $("reps").value || $("weight").value) return;
+  const n = norm(name);
   for (const k of sortedDates().reverse()) {
     const list = data.entries[k].filter((x) => norm(x.name) === n);
     if (!list.length) continue;
     const e = list[list.length - 1];
-    $("category").value = e.category;
-    $("custom").value = e.custom || "";
     $("weight").value = e.weight || "";
     $("reps").value = e.reps;
     $("sets").value = e.sets;
-    syncCustom();
+    if ($("category").value === "other" && !$("custom").value) $("custom").value = e.custom || "";
     break;
   }
-});
+}
+
+$("category").onchange = () => {
+  syncCustom();
+  fillExercises($("category").value);
+  updateExerciseInfo();
+  updateHint();
+};
+
+$("exercise").onchange = () => {
+  if ($("exercise").value === NEW_EXERCISE) {
+    openExerciseEditor(
+      { category: $("category").value },
+      {
+        onSaved: (name) => {
+          fillExercises($("category").value, name);
+          afterExerciseChosen();
+        },
+        onCancel: () => {
+          $("exercise").value = "";
+          afterExerciseChosen();
+        },
+      },
+    );
+    return;
+  }
+  afterExerciseChosen();
+};
+
+function afterExerciseChosen() {
+  const ex = findExercise(getExerciseName());
+  if (ex?.custom && $("category").value === "other" && !$("custom").value) $("custom").value = ex.custom;
+  updateExerciseInfo();
+  applyLastValues();
+  updateHint();
+}
 
 document.querySelectorAll(".stepper button").forEach((b) => {
   b.onclick = () => {
@@ -408,18 +458,21 @@ document.querySelectorAll(".stepper button").forEach((b) => {
 
 function openDialog(entry, id) {
   editingId = id;
+  const lastCategory = $("category").value;
   $("form").reset();
-  refreshNames();
+  const category = catOf(entry?.category || lastCategory).id;
+  $("category").value = category;
+  fillExercises(category, entry?.name || "");
   $("dialogTitle").textContent = id ? "記録を編集" : "トレーニングを記録";
   if (entry) {
-    $("category").value = entry.category;
     $("custom").value = entry.custom || "";
-    $("name").value = entry.name;
     $("weight").value = entry.weight || "";
-    $("reps").value = entry.reps;
-    $("sets").value = entry.sets;
+    $("reps").value = entry.reps ?? "";
+    $("sets").value = entry.sets ?? 1;
   }
   syncCustom();
+  updateExerciseInfo();
+  applyLastValues();
   updateHint();
   $("dialog").showModal();
 }
@@ -427,13 +480,15 @@ function openDialog(entry, id) {
 $("add").onclick = () => openDialog(null, null);
 $("cancel").onclick = () => $("dialog").close();
 
-$("form").onsubmit = () => {
+$("form").onsubmit = (ev) => {
+  const name = getExerciseName();
+  if (!name) return ev.preventDefault();
   const category = $("category").value;
   const entry = normalizeEntry({
     id: editingId || undefined,
     category,
     custom: category === "other" ? $("custom").value.trim() : "",
-    name: $("name").value.trim(),
+    name,
     weight: $("weight").value,
     reps: $("reps").value,
     sets: $("sets").value,
@@ -445,6 +500,130 @@ $("form").onsubmit = () => {
   save();
   render();
 };
+
+// ---- 種目の追加・編集 ----
+let editingExerciseId = null;
+let exerciseCallbacks = {};
+let exerciseSaved = false;
+let exFilter = "all";
+
+$("exCategory").innerHTML = CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+
+function openExerciseEditor(ex, callbacks = {}) {
+  editingExerciseId = ex.source === "custom" ? ex.id : null;
+  exerciseCallbacks = callbacks;
+  exerciseSaved = false;
+  $("exDialogTitle").textContent = ex.name ? "種目を編集" : "種目を追加";
+  $("exCategory").value = catOf(ex.category).id;
+  $("exName").value = ex.name || "";
+  $("exJointSel").value = ex.joint || (ex.name ? guessJoint(ex.name, ex.category) : "elbow");
+  $("exDescInput").value = ex.desc || "";
+  $("exDialog").showModal();
+}
+
+$("exCancel").onclick = () => $("exDialog").close();
+$("exDialog").addEventListener("close", () => {
+  if (!exerciseSaved) exerciseCallbacks.onCancel?.();
+});
+
+$("exForm").onsubmit = (ev) => {
+  const name = $("exName").value.trim();
+  const dup = (data.exercises || []).find((e) => norm(e.name) === norm(name) && e.id !== editingExerciseId);
+  if (!name || dup) {
+    if (dup) alert("同じ名前の種目がすでにあります。");
+    return ev.preventDefault();
+  }
+  const base = {
+    name,
+    category: $("exCategory").value,
+    joint: $("exJointSel").value,
+    desc: $("exDescInput").value.trim(),
+    custom: $("exCategory").value === "other" ? findExercise(name)?.custom || "" : "",
+  };
+  const list = (data.exercises ||= []);
+  const idx = list.findIndex((e) => e.id === editingExerciseId);
+  if (idx >= 0) list[idx] = { ...list[idx], ...base };
+  else list.push({ id: uid(), ...base });
+  exerciseSaved = true;
+  save();
+  renderExercises();
+  exerciseCallbacks.onSaved?.(name);
+};
+
+$("exAdd").onclick = () => openExerciseEditor({ category: exFilter === "all" ? "chest" : exFilter });
+
+function renderExercises() {
+  const chips = $("exFilter");
+  chips.innerHTML = "";
+  [{ id: "all", label: "すべて" }, ...CATEGORIES].forEach((c) => {
+    const b = button(c.label, () => {
+      exFilter = c.id;
+      renderExercises();
+    });
+    if (c.id === exFilter) b.className = "active";
+    chips.appendChild(b);
+  });
+
+  const list = $("exList");
+  list.innerHTML = "";
+  const items = allExercises().filter((e) => exFilter === "all" || catOf(e.category).id === exFilter);
+  items.sort((a, b) => CATEGORIES.findIndex((c) => c.id === catOf(a.category).id) - CATEGORIES.findIndex((c) => c.id === catOf(b.category).id));
+  if (!items.length) list.innerHTML = "<li>種目がありません</li>";
+  items.forEach((e) => {
+    const cat = catOf(e.category);
+    const li = document.createElement("li");
+    li.className = "exitem";
+    const top = document.createElement("div");
+    top.className = "top";
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.style.background = cat.color;
+    tag.textContent = cat.label;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = e.source === "custom" ? `${e.name} ★` : e.name;
+    top.append(tag, name);
+    const desc = document.createElement("div");
+    desc.className = "desc";
+    desc.textContent = e.desc || "説明なし";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `カメラ計測: ${JOINT_LABELS[e.joint] || "自動"}`;
+    const btns = document.createElement("div");
+    btns.className = "btns";
+    btns.append(
+      button("記録する", () => {
+        showPage("calendar");
+        openDialog({ category: e.category, name: e.name, custom: e.custom }, null);
+      }),
+      button("編集", () => openExerciseEditor(e)),
+    );
+    if (e.source === "custom") {
+      btns.appendChild(
+        button(isPresetName(e.name) ? "初期値に戻す" : "削除", () => {
+          if (!confirm(`「${e.name}」を${isPresetName(e.name) ? "初期値に戻します" : "削除します"}。記録済みのデータは消えません。よろしいですか？`)) return;
+          data.exercises = data.exercises.filter((x) => x.id !== e.id);
+          save();
+          renderExercises();
+        }),
+      );
+    }
+    li.append(top, desc, meta, btns);
+    list.appendChild(li);
+  });
+}
+
+// ---- 画面切り替え（下部タブ） ----
+const PAGES = ["calendar", "exercises", "gacha", "me"];
+function showPage(name) {
+  if (!PAGES.includes(name)) name = "calendar";
+  PAGES.forEach((p) => ($(`page-${p}`).hidden = p !== name));
+  document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
+  history.replaceState(null, "", `#${name}`);
+  window.scrollTo(0, 0);
+  if (name === "exercises") renderExercises();
+}
+document.querySelectorAll(".tabbar button").forEach((b) => (b.onclick = () => showPage(b.dataset.page)));
 
 // ---- 休憩タイマー ----
 let timerEnd = 0;
@@ -539,6 +718,18 @@ $("importFile").onchange = async (ev) => {
       });
     }
     Object.assign(data.days, incoming.days || {});
+    (incoming.exercises || []).forEach((x) => {
+      if (!x || typeof x.name !== "string" || !x.name.trim()) return;
+      if (data.exercises.some((c) => c.id === x.id || norm(c.name) === norm(x.name))) return;
+      data.exercises.push({
+        id: x.id || uid(),
+        name: x.name.trim(),
+        category: catOf(x.category).id,
+        joint: JOINT_LABELS[x.joint] ? x.joint : "auto",
+        desc: String(x.desc || ""),
+        custom: String(x.custom || ""),
+      });
+    });
     const g = incoming.game;
     if (g && typeof g === "object") {
       Object.entries(g.items || {}).forEach(([id, n]) => {
@@ -557,6 +748,7 @@ $("importFile").onchange = async (ev) => {
 initGame();
 initCamera();
 render();
+showPage(location.hash.slice(1));
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js");

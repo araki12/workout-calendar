@@ -42,15 +42,6 @@ const ITEMS = [
 const itemById = (id) => ITEMS.find((i) => i.id === id);
 const GACHA_POOL = ITEMS.filter((i) => i.id !== DEFAULT_THEME);
 
-const PRESETS = {
-  chest: ["ベンチプレス", "ダンベルフライ", "腕立て伏せ", "インクラインプレス", "ディップス"],
-  shoulder: ["ショルダープレス", "サイドレイズ", "フロントレイズ", "リアレイズ", "アップライトロウ"],
-  arm: ["アームカール", "ハンマーカール", "トライセプスエクステンション", "ナローグリップ腕立て", "プレスダウン"],
-  back: ["デッドリフト", "ラットプルダウン", "ベントオーバーロウ", "懸垂", "シーテッドロウ"],
-  leg: ["スクワット", "レッグプレス", "ランジ", "ルーマニアンデッドリフト", "カーフレイズ"],
-  other: ["プランク", "クランチ", "レッグレイズ", "バーピー"],
-};
-
 const rand = (n) => Math.floor(Math.random() * n);
 function weightedPick(list, weightOf) {
   let r = Math.random() * list.reduce((s, x) => s + weightOf(x), 0);
@@ -92,10 +83,8 @@ function buildPool() {
   for (const k of sortedDates()) {
     for (const e of data.entries[k]) if (e.name) pool.set(norm(e.name), { name: e.name, category: e.category, custom: e.custom, last: e });
   }
-  for (const [category, names] of Object.entries(PRESETS)) {
-    names.forEach((name) => {
-      if (!pool.has(norm(name))) pool.set(norm(name), { name, category, custom: category === "other" ? "体幹" : "", last: null });
-    });
+  for (const e of allExercises()) {
+    if (!pool.has(norm(e.name))) pool.set(norm(e.name), { name: e.name, category: e.category, custom: e.custom || "", last: null });
   }
   return [...pool.values()];
 }

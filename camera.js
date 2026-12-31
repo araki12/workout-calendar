@@ -24,16 +24,6 @@ let lastVideoTime = -1;
 let cooldownUntil = 0;
 let wakeLock = null;
 
-function jointForExercise(name, category) {
-  if (/レッグレイズ|クランチ|シットアップ|腹筋|デッドリフト/.test(name)) return "hip";
-  if (/レイズ/.test(name)) return "shoulder";
-  if (/スクワット|ランジ|レッグ|カーフ/.test(name)) return "knee";
-  if (/プランク|バーピー/.test(name)) return "auto";
-  if (["chest", "arm", "back", "shoulder"].includes(category)) return "elbow";
-  if (category === "leg") return "knee";
-  return "auto";
-}
-
 function newCounter() {
   const joint = $("camJoint").value;
   const minRanges = Object.fromEntries(Object.entries(CAM_JOINTS).map(([k, v]) => [k, v.minRange]));
@@ -204,8 +194,8 @@ function stopCamera() {
 }
 
 function openCamera() {
-  const name = $("name").value.trim();
-  const joint = jointForExercise(name, $("category").value);
+  const name = getExerciseName();
+  const joint = jointOf(name, $("category").value);
   $("camName").textContent = name || "（種目名未入力）";
   $("camJoint").value = joint;
   $("camTarget").value = Number($("reps").value) || 10;
