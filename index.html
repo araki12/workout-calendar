@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>筋トレカレンダー</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header class="cal-head">
+    <button id="prev" aria-label="前の月">‹</button>
+    <h1 id="title"></h1>
+    <button id="next" aria-label="次の月">›</button>
+  </header>
+  <div class="grid weekdays">
+    <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+  </div>
+  <div id="days" class="grid"></div>
+
+  <section id="detail" hidden>
+    <div class="detail-head">
+      <h2 id="selected"></h2>
+      <button id="add" class="plus" aria-label="トレーニングを追加">＋</button>
+    </div>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<dialog id="dialog">
+  <form id="form" method="dialog">
+    <h3>トレーニングを記録</h3>
+    <label>部位
+      <select id="category" required></select>
+    </label>
+    <label id="customWrap" hidden>部位名（自由入力）
+      <input id="custom" maxlength="20">
+    </label>
+    <label>トレーニング名
+      <input id="name" required maxlength="40" placeholder="例: ベンチプレス">
+    </label>
+    <label>回数
+      <input id="reps" type="number" min="1" required inputmode="numeric">
+    </label>
+    <div class="actions">
+      <button type="button" id="cancel">キャンセル</button>
+      <button type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
