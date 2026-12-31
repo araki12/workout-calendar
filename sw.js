@@ -1,30 +1,13 @@
-const CACHE = "workout-calendar-v6";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "game.js", "counter.js", "exercises.js", "camera.js", "manifest.json", "icon-192.png", "icon-512.png"];
-
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
-  self.skipWaiting();
-});
-
+// 古いキャッシュが原因の表示崩れを避けるため、Service Workerは廃止。
+// 以前の版が端末に残っている場合に自分自身を解除してキャッシュを消す。
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
-  );
-  self.clients.claim();
-});
-
-// network-first: 更新が常に反映され、オフライン時のみキャッシュを使う
-self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(e.request)),
+    (async () => {
+      for (const k of await caches.keys()) await caches.delete(k);
+      await self.registration.unregister();
+      const clients = await self.clients.matchAll({ type: "window" });
+      clients.forEach((c) => c.navigate(c.url));
+    })(),
   );
 });

@@ -750,6 +750,3 @@ initCamera();
 render();
 showPage(location.hash.slice(1));
 
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  navigator.serviceWorker.register("sw.js");
-}

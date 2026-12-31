@@ -31,7 +31,7 @@
 ### その他
 - 休憩タイマー（終了時に音とバイブ）
 - JSON / CSV の書き出し、JSON の読み込み（統合）
-- PWA（ホーム画面に追加、オフライン対応。HTTPS または localhost で有効）
+- 。HTTPS または localhost で有効）
 
 ## 使い方
 
@@ -55,7 +55,7 @@ node counter.test.js
 | `app.js` | カレンダー・記録・集計・タイマー・入出力 |
 | `game.js` | コイン・ガチャ・テーマ |
 | `counter.js` / `camera.js` | 回数判定ロジック / カメラ・姿勢推定 UI |
-| `sw.js` / `manifest.json` | PWA（オフライン対応） |
+| `sw.js` / `manifest.json` | 
 
 ## データについて
 
