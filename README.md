@@ -31,7 +31,7 @@
 ### その他
 - 休憩タイマー（終了時に音とバイブ）
 - JSON / CSV の書き出し、JSON の読み込み（統合）
-- 。HTTPS または localhost で有効）
+- ホーム画面に追加可能（manifest）
 
 ## 使い方
 
@@ -55,7 +55,7 @@ node counter.test.js
 | `app.js` | カレンダー・記録・集計・タイマー・入出力 |
 | `game.js` | コイン・ガチャ・テーマ |
 | `counter.js` / `camera.js` | 回数判定ロジック / カメラ・姿勢推定 UI |
-| `sw.js` / `manifest.json` | 
+| `sw.js` / `manifest.json` | 旧キャッシュ掃除用（自己解除）/ ホーム画面追加用 |
 
 ## データについて
 
