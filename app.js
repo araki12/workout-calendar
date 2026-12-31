@@ -6,20 +6,114 @@ const CATEGORIES = [
   { id: "leg", label: "足", color: "#8b5cf6" },
   { id: "other", label: "その他", color: "#6b7280" },
 ];
-const STORAGE_KEY = "workout-calendar:v1";
+const KEY = "workout-calendar:v2";
+const OLD_KEY = "workout-calendar:v1";
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, "0");
 const key = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+const dateKey = (dt) => key(dt.getFullYear(), dt.getMonth(), dt.getDate());
 const catOf = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[5];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const norm = (s) => s.trim().toLowerCase();
 
-let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+function normalizeEntry(e) {
+  return {
+    id: e.id || uid(),
+    category: e.category,
+    custom: e.custom || "",
+    name: String(e.name || ""),
+    weight: Number(e.weight) || 0,
+    sets: Number(e.sets) || 1,
+    reps: Number(e.reps) || 0,
+  };
+}
+
+function load() {
+  try {
+    const v2 = localStorage.getItem(KEY);
+    if (v2) {
+      const d = JSON.parse(v2);
+      return { entries: d.entries || {}, days: d.days || {} };
+    }
+    const v1 = localStorage.getItem(OLD_KEY);
+    if (v1) {
+      const old = JSON.parse(v1);
+      const entries = {};
+      for (const [k, list] of Object.entries(old)) entries[k] = list.map(normalizeEntry);
+      return { entries, days: {} };
+    }
+  } catch {
+    // 壊れたデータは空として扱う
+  }
+  return { entries: {}, days: {} };
+}
+
+let data = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+
 const now = new Date();
 let year = now.getFullYear();
 let month = now.getMonth();
-let selected = key(now.getFullYear(), now.getMonth(), now.getDate());
+let selected = dateKey(now);
+let editingId = null;
 
-const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+const sortedDates = () => Object.keys(data.entries).filter((k) => data.entries[k].length).sort();
+
+function fmtEntry(e) {
+  return [e.weight > 0 ? `${e.weight}kg` : null, `${e.reps}回`, `${e.sets}セット`].filter(Boolean).join(" × ");
+}
+
+function tagLabel(e) {
+  return e.category === "other" && e.custom ? e.custom : catOf(e.category).label;
+}
+
+function lastRecord(name, beforeDate, excludeId) {
+  const n = norm(name);
+  if (!n) return null;
+  const dates = sortedDates().filter((k) => k < beforeDate).reverse();
+  for (const k of dates) {
+    const found = data.entries[k].filter((e) => norm(e.name) === n && e.id !== excludeId);
+    if (found.length) return { date: k, entry: found[found.length - 1] };
+  }
+  return null;
+}
+
+// 過去の同名種目より重量(重量なしは回数)が大きければ自己ベスト
+function isPR(date, index, entry) {
+  const n = norm(entry.name);
+  const useWeight = entry.weight > 0;
+  let prior = 0;
+  let best = 0;
+  for (const k of sortedDates()) {
+    if (k > date) break;
+    data.entries[k].forEach((e, i) => {
+      if (k === date && i >= index) return;
+      if (norm(e.name) !== n || (e.weight > 0) !== useWeight) return;
+      prior++;
+      best = Math.max(best, useWeight ? e.weight : e.reps);
+    });
+  }
+  return prior > 0 && (useWeight ? entry.weight : entry.reps) > best;
+}
+
+function streak() {
+  const set = new Set(sortedDates());
+  const d = new Date();
+  if (!set.has(dateKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dateKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+function renderSummary() {
+  $("streak").textContent = streak();
+  const prefix = `${year}-${pad(month + 1)}-`;
+  $("monthDays").textContent = sortedDates().filter((k) => k.startsWith(prefix)).length;
+}
 
 function renderCalendar() {
   $("title").textContent = `${year}年${month + 1}月`;
@@ -27,7 +121,7 @@ function renderCalendar() {
   days.innerHTML = "";
   const first = new Date(year, month, 1).getDay();
   const last = new Date(year, month + 1, 0).getDate();
-  const today = key(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = dateKey(new Date());
 
   for (let i = 0; i < first; i++) days.insertAdjacentHTML("beforeend", '<div class="day empty"></div>');
   for (let d = 1; d <= last; d++) {
@@ -35,7 +129,7 @@ function renderCalendar() {
     const btn = document.createElement("button");
     btn.className = "day" + (k === today ? " today" : "") + (k === selected ? " selected" : "");
     btn.innerHTML = `<span>${d}</span><span class="dots"></span>`;
-    const cats = [...new Set((data[k] || []).map((e) => e.category))];
+    const cats = [...new Set((data.entries[k] || []).map((e) => e.category))];
     const dots = btn.querySelector(".dots");
     cats.forEach((c) => {
       const dot = document.createElement("i");
@@ -43,75 +137,374 @@ function renderCalendar() {
       dot.style.background = catOf(c).color;
       dots.appendChild(dot);
     });
-    btn.onclick = () => { selected = k; render(); };
+    btn.onclick = () => {
+      selected = k;
+      render();
+    };
     days.appendChild(btn);
   }
 }
 
+function button(text, onclick) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = onclick;
+  return b;
+}
+
 function renderDetail() {
-  $("detail").hidden = false;
   const [y, m, d] = selected.split("-").map(Number);
   $("selected").textContent = `${y}年${m}月${d}日`;
   const list = $("list");
   list.innerHTML = "";
-  const entries = data[selected] || [];
+  const entries = data.entries[selected] || [];
   if (!entries.length) list.innerHTML = "<li>記録なし</li>";
   entries.forEach((e, i) => {
-    const cat = catOf(e.category);
     const li = document.createElement("li");
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.style.background = cat.color;
-    tag.textContent = e.category === "other" && e.custom ? e.custom : cat.label;
+    tag.style.background = catOf(e.category).color;
+    tag.textContent = tagLabel(e);
     const info = document.createElement("span");
     info.className = "info";
-    info.textContent = `${e.name}  ${e.reps}回`;
-    const del = document.createElement("button");
-    del.className = "del";
-    del.textContent = "削除";
-    del.onclick = () => {
-      data[selected].splice(i, 1);
-      if (!data[selected].length) delete data[selected];
+    info.textContent = `${e.name}  ${fmtEntry(e)}`;
+    li.append(tag, info);
+    if (isPR(selected, i, e)) {
+      const pr = document.createElement("span");
+      pr.className = "pr";
+      pr.textContent = "🏆 自己ベスト";
+      li.appendChild(pr);
+    }
+    li.append(
+      button("編集", () => openDialog(e, e.id)),
+      button("コピー", () => openDialog(e, null)),
+      button("削除", () => {
+        data.entries[selected] = entries.filter((x) => x.id !== e.id);
+        if (!data.entries[selected].length) delete data.entries[selected];
+        save();
+        render();
+      }),
+    );
+    list.appendChild(li);
+  });
+
+  const prev = sortedDates().filter((k) => k < selected).pop();
+  const copyBtn = $("copyPrev");
+  copyBtn.hidden = !prev || entries.length > 0;
+  if (prev) {
+    const [, pm, pd] = prev.split("-").map(Number);
+    copyBtn.textContent = `前回のメニューをコピー (${pm}/${pd})`;
+    copyBtn.onclick = () => {
+      data.entries[selected] = data.entries[prev].map((e) => ({ ...e, id: uid() }));
       save();
       render();
     };
-    li.append(tag, info, del);
-    list.appendChild(li);
-  });
+  }
+
+  const meta = data.days[selected] || {};
+  $("bodyweight").value = meta.weight ?? "";
+  $("memo").value = meta.memo ?? "";
 }
 
-function render() { renderCalendar(); renderDetail(); }
+function saveMeta() {
+  const weight = $("bodyweight").value;
+  const memo = $("memo").value.trim();
+  if (!weight && !memo) delete data.days[selected];
+  else data.days[selected] = { weight: weight ? Number(weight) : undefined, memo };
+  save();
+  renderStats();
+}
+$("bodyweight").onchange = saveMeta;
+$("memo").onchange = saveMeta;
+
+function barRow(label, value, max, color, suffix = "") {
+  const row = document.createElement("div");
+  row.className = "bar";
+  const l = document.createElement("span");
+  l.className = "lbl";
+  l.textContent = label;
+  const fill = document.createElement("span");
+  fill.className = "fill";
+  fill.style.width = `${max ? (value / max) * 60 : 0}%`;
+  fill.style.background = color;
+  const v = document.createElement("span");
+  v.textContent = value + suffix;
+  row.append(l, fill, v);
+  return row;
+}
+
+function renderStats() {
+  const box = $("stats");
+  box.className = "stats";
+  box.innerHTML = "";
+  const prefix = `${year}-${pad(month + 1)}-`;
+  const keys = sortedDates().filter((k) => k.startsWith(prefix));
+
+  const h1 = document.createElement("h4");
+  h1.textContent = "部位別の種目数";
+  box.appendChild(h1);
+  const counts = CATEGORIES.map((c) => ({
+    c,
+    n: keys.reduce((s, k) => s + data.entries[k].filter((e) => catOf(e.category).id === c.id).length, 0),
+  }));
+  const max = Math.max(...counts.map((x) => x.n));
+  counts.forEach(({ c, n }) => box.appendChild(barRow(c.label, n, max, c.color)));
+
+  const h2 = document.createElement("h4");
+  h2.textContent = "週ごとのトレーニング日数";
+  box.appendChild(h2);
+  const weeks = new Map();
+  keys.forEach((k) => {
+    const day = Number(k.slice(8));
+    const w = Math.floor((day + new Date(year, month, 1).getDay() - 1) / 7) + 1;
+    weeks.set(w, (weeks.get(w) || 0) + 1);
+  });
+  const weekCount = Math.ceil((new Date(year, month, 1).getDay() + new Date(year, month + 1, 0).getDate()) / 7);
+  for (let w = 1; w <= weekCount; w++) box.appendChild(barRow(`第${w}週`, weeks.get(w) || 0, 7, "#2563eb", "日"));
+
+  const pts = Object.entries(data.days)
+    .filter(([k, v]) => k.startsWith(prefix) && v.weight)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const h3 = document.createElement("h4");
+  h3.textContent = "体重の推移";
+  box.appendChild(h3);
+  if (pts.length < 2) {
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = "体重を2日以上記録するとグラフが表示されます。";
+    box.appendChild(p);
+  } else {
+    const ws = pts.map(([, v]) => v.weight);
+    const lo = Math.min(...ws);
+    const hi = Math.max(...ws);
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const coords = pts.map(([k, v]) => {
+      const x = 10 + ((Number(k.slice(8)) - 1) / Math.max(lastDay - 1, 1)) * 280;
+      const y = 10 + (hi === lo ? 40 : ((hi - v.weight) / (hi - lo)) * 80);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    box.insertAdjacentHTML(
+      "beforeend",
+      `<svg viewBox="0 0 300 100" width="100%"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="${coords.join(" ")}"/></svg>
+       <p class="note">${lo}kg 〜 ${hi}kg</p>`,
+    );
+  }
+}
+
+function render() {
+  renderSummary();
+  renderCalendar();
+  renderDetail();
+  renderStats();
+}
 
 function shiftMonth(delta) {
   month += delta;
-  if (month < 0) { month = 11; year--; }
-  if (month > 11) { month = 0; year++; }
+  if (month < 0) {
+    month = 11;
+    year--;
+  }
+  if (month > 11) {
+    month = 0;
+    year++;
+  }
+  renderSummary();
   renderCalendar();
+  renderStats();
 }
-
 $("prev").onclick = () => shiftMonth(-1);
 $("next").onclick = () => shiftMonth(1);
 
+// ---- 入力ダイアログ ----
 $("category").innerHTML = CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
-$("category").onchange = () => { $("customWrap").hidden = $("category").value !== "other"; };
-
-$("add").onclick = () => {
-  $("form").reset();
-  $("customWrap").hidden = true;
-  $("dialog").showModal();
+const syncCustom = () => {
+  $("customWrap").hidden = $("category").value !== "other";
 };
+$("category").onchange = syncCustom;
+
+function refreshNames() {
+  const names = new Set();
+  Object.values(data.entries).forEach((list) => list.forEach((e) => e.name && names.add(e.name)));
+  const dl = $("names");
+  dl.innerHTML = "";
+  [...names].sort().forEach((n) => {
+    const o = document.createElement("option");
+    o.value = n;
+    dl.appendChild(o);
+  });
+}
+
+function updateHint() {
+  const hint = $("hint");
+  const last = lastRecord($("name").value, selected, editingId);
+  if (!last) {
+    hint.hidden = true;
+    return;
+  }
+  const [, m, d] = last.date.split("-").map(Number);
+  hint.textContent = `前回 (${m}/${d}): ${fmtEntry(last.entry)}`;
+  hint.hidden = false;
+}
+
+$("name").addEventListener("input", () => {
+  updateHint();
+  // 過去の種目名が選ばれたら部位も引き継ぐ
+  const n = norm($("name").value);
+  const all = sortedDates().reverse();
+  for (const k of all) {
+    const e = data.entries[k].find((x) => norm(x.name) === n);
+    if (e && !editingId && !$("reps").value) {
+      $("category").value = e.category;
+      $("custom").value = e.custom || "";
+      syncCustom();
+      break;
+    }
+    if (e) break;
+  }
+});
+
+function openDialog(entry, id) {
+  editingId = id;
+  $("form").reset();
+  refreshNames();
+  $("dialogTitle").textContent = id ? "記録を編集" : "トレーニングを記録";
+  if (entry) {
+    $("category").value = entry.category;
+    $("custom").value = entry.custom || "";
+    $("name").value = entry.name;
+    $("weight").value = entry.weight || "";
+    $("reps").value = entry.reps;
+    $("sets").value = entry.sets;
+  }
+  syncCustom();
+  updateHint();
+  $("dialog").showModal();
+}
+
+$("add").onclick = () => openDialog(null, null);
 $("cancel").onclick = () => $("dialog").close();
 
 $("form").onsubmit = () => {
   const category = $("category").value;
-  (data[selected] ||= []).push({
+  const entry = normalizeEntry({
+    id: editingId || undefined,
     category,
     custom: category === "other" ? $("custom").value.trim() : "",
     name: $("name").value.trim(),
-    reps: Number($("reps").value),
+    weight: $("weight").value,
+    reps: $("reps").value,
+    sets: $("sets").value,
   });
+  const list = (data.entries[selected] ||= []);
+  const idx = list.findIndex((e) => e.id === editingId);
+  if (idx >= 0) list[idx] = entry;
+  else list.push(entry);
   save();
   render();
 };
 
+// ---- 休憩タイマー ----
+let timerEnd = 0;
+let timerHandle = null;
+let audioCtx = null;
+
+function beep() {
+  try {
+    const ctx = audioCtx;
+    [0, 0.25, 0.5].forEach((t) => {
+      const o = ctx.createOscillator();
+      o.connect(ctx.destination);
+      o.frequency.value = 880;
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.15);
+    });
+  } catch {
+    // 音が鳴らせなくても続行
+  }
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+
+const fmtTime = (s) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+
+function tick() {
+  const left = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+  $("timerDisplay").textContent = fmtTime(left);
+  $("timerBadge").textContent = fmtTime(left);
+  if (left === 0) {
+    clearInterval(timerHandle);
+    timerHandle = null;
+    document.querySelector(".timer").classList.add("done");
+    $("timerDisplay").textContent = "休憩終了";
+    $("timerBadge").textContent = "終了";
+    beep();
+  }
+}
+
+function stopTimer() {
+  clearInterval(timerHandle);
+  timerHandle = null;
+  document.querySelector(".timer").classList.remove("done");
+  $("timerDisplay").textContent = "--:--";
+  $("timerBadge").textContent = "--";
+}
+
+document.querySelectorAll("[data-sec]").forEach((b) => {
+  b.onclick = () => {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    stopTimer();
+    timerEnd = Date.now() + Number(b.dataset.sec) * 1000;
+    timerHandle = setInterval(tick, 250);
+    tick();
+  };
+});
+$("timerStop").onclick = stopTimer;
+
+// ---- 書き出し / 読み込み ----
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$("exportJson").onclick = () => download(`workout-${selected}.json`, JSON.stringify(data, null, 2), "application/json");
+
+$("exportCsv").onclick = () => {
+  const esc = (s) => `"${String(s).replace(/"/g, '""')}"`;
+  const rows = [["日付", "部位", "トレーニング名", "重量(kg)", "回数", "セット"]];
+  sortedDates().forEach((k) =>
+    data.entries[k].forEach((e) => rows.push([k, tagLabel(e), e.name, e.weight, e.reps, e.sets])),
+  );
+  download("workout.csv", "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\n"), "text/csv");
+};
+
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  try {
+    const incoming = JSON.parse(await file.text());
+    if (typeof incoming.entries !== "object" || incoming.entries === null) throw new Error("形式が違います");
+    if (!confirm("読み込んだデータを現在のデータに統合します。よろしいですか？")) return;
+    for (const [k, list] of Object.entries(incoming.entries)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(list)) continue;
+      const cur = (data.entries[k] ||= []);
+      list.map(normalizeEntry).forEach((e) => {
+        if (!cur.some((c) => c.id === e.id)) cur.push(e);
+      });
+    }
+    Object.assign(data.days, incoming.days || {});
+    save();
+    render();
+  } catch (e) {
+    alert("読み込みに失敗しました: " + e.message);
+  }
+};
+
 render();
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js");
+}
