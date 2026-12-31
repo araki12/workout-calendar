@@ -34,19 +34,19 @@ function load() {
     const v2 = localStorage.getItem(KEY);
     if (v2) {
       const d = JSON.parse(v2);
-      return { entries: d.entries || {}, days: d.days || {}, game: d.game, exercises: d.exercises || [] };
+      return { entries: d.entries || {}, days: d.days || {}, game: d.game, exercises: d.exercises || [], routines: d.routines || [] };
     }
     const v1 = localStorage.getItem(OLD_KEY);
     if (v1) {
       const old = JSON.parse(v1);
       const entries = {};
       for (const [k, list] of Object.entries(old)) entries[k] = list.map(normalizeEntry);
-      return { entries, days: {}, exercises: [] };
+      return { entries, days: {}, exercises: [], routines: [] };
     }
   } catch {
     // 壊れたデータは空として扱う
   }
-  return { entries: {}, days: {}, exercises: [] };
+  return { entries: {}, days: {}, exercises: [], routines: [] };
 }
 
 let data = load();
@@ -625,6 +625,81 @@ function showPage(name) {
 }
 document.querySelectorAll(".tabbar button").forEach((b) => (b.onclick = () => showPage(b.dataset.page)));
 
+// ---- ルーティン（メニューの保存・呼び出し） ----
+const cleanRoutineItem = (e) => ({
+  category: catOf(e.category).id,
+  custom: String(e.custom || ""),
+  name: String(e.name || ""),
+  weight: Number(e.weight) || 0,
+  sets: Number(e.sets) || 1,
+  reps: Number(e.reps) || 0,
+});
+
+function renderRoutines() {
+  const ul = $("routineList");
+  ul.innerHTML = "";
+  const list = (data.routines ||= []);
+  if (!list.length) ul.innerHTML = "<li>まだありません。記録のある日で「この日を保存」を押してください。</li>";
+  list.forEach((r) => {
+    const li = document.createElement("li");
+    li.className = "exitem";
+    const top = document.createElement("div");
+    top.className = "top";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = r.name;
+    top.appendChild(name);
+    const desc = document.createElement("div");
+    desc.className = "desc";
+    desc.textContent = r.items.map((e) => e.name).join("、");
+    const btns = document.createElement("div");
+    btns.className = "btns";
+    btns.append(
+      button("この日に追加", () => {
+        (data.entries[selected] ||= []).push(...r.items.map((e) => ({ ...e, id: uid() })));
+        save();
+        $("routineDialog").close();
+        render();
+      }),
+      button("名前変更", () => {
+        const n = (prompt("ルーティン名", r.name) || "").trim();
+        if (!n) return;
+        r.name = n;
+        save();
+        renderRoutines();
+      }),
+      button("削除", () => {
+        if (!confirm(`「${r.name}」を削除します。記録済みのデータは消えません。`)) return;
+        data.routines = data.routines.filter((x) => x.id !== r.id);
+        save();
+        renderRoutines();
+      }),
+    );
+    li.append(top, desc, btns);
+    ul.appendChild(li);
+  });
+}
+
+$("routineAdd").onclick = () => {
+  renderRoutines();
+  $("routineDialog").showModal();
+};
+$("routineClose").onclick = () => $("routineDialog").close();
+$("routineSave").onclick = () => {
+  const items = (data.entries[selected] || []).map(cleanRoutineItem);
+  if (!items.length) return alert("この日に記録がありません。先にメニューを記録してください。");
+  const name = (prompt("ルーティン名（例: 胸の日）") || "").trim();
+  if (!name) return;
+  const list = (data.routines ||= []);
+  const same = list.find((r) => r.name === name);
+  if (same) {
+    if (!confirm(`「${name}」はすでにあります。上書きしますか？`)) return;
+    same.items = items;
+  } else list.push({ id: uid(), name, items });
+  save();
+  alert(`「${name}」を保存しました（${items.length}種目）`);
+};
+
 // ---- 休憩タイマー ----
 let timerEnd = 0;
 let timerHandle = null;
@@ -718,6 +793,11 @@ $("importFile").onchange = async (ev) => {
       });
     }
     Object.assign(data.days, incoming.days || {});
+    (incoming.routines || []).forEach((r) => {
+      if (!r || typeof r.name !== "string" || !Array.isArray(r.items)) return;
+      if ((data.routines ||= []).some((c) => c.id === r.id || c.name === r.name)) return;
+      data.routines.push({ id: r.id || uid(), name: r.name, items: r.items.map(cleanRoutineItem) });
+    });
     (incoming.exercises || []).forEach((x) => {
       if (!x || typeof x.name !== "string" || !x.name.trim()) return;
       if (data.exercises.some((c) => c.id === x.id || norm(c.name) === norm(x.name))) return;

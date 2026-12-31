@@ -102,6 +102,11 @@ class MultiRepCounter {
   resetCount() {
     this.reps = 0;
   }
+
+  // 手動補正（二重カウント・見逃しの修正用）
+  adjust(delta) {
+    this.reps = Math.max(0, this.reps + delta);
+  }
 }
 
 // target を省略すると「限界までやる」モード

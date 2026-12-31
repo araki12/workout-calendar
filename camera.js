@@ -167,6 +167,13 @@ function drawPose(lm) {
   }
 }
 
+function adjustCount(delta) {
+  if (!multi || phase !== "set") return;
+  multi.adjust(delta);
+  if (navigator.vibrate) navigator.vibrate(30);
+  renderCamCount();
+}
+
 function onRep() {
   speak(cheerMessage(multi.reps));
   if (navigator.vibrate) navigator.vibrate(50);
@@ -288,6 +295,8 @@ function initCamera() {
       await startCamera();
     }
   };
+  $("camMinus").onclick = () => adjustCount(-1);
+  $("camPlus").onclick = () => adjustCount(1);
   $("camPhaseBtn").onclick = () => (phase === "set" ? startRest() : startSet());
   $("camDone").onclick = finishCamera;
   $("camClose").onclick = () => $("camDialog").close();

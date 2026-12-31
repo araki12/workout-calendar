@@ -59,3 +59,13 @@ console.log("ok");
   assert.strictEqual(feed([170, 150, 130, 150, 170]), 0); // 浅い揺れ
   assert.strictEqual(feed(full), 1);
 }
+
+{
+  const m = new MultiRepCounter(["elbow"]);
+  m.adjust(1);
+  m.adjust(1);
+  m.adjust(-1);
+  assert.strictEqual(m.reps, 1);
+  m.adjust(-5);
+  assert.strictEqual(m.reps, 0);
+}

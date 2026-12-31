@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <main>
@@ -39,6 +39,10 @@
       </div>
       <ul id="list"></ul>
       <button id="copyPrev" hidden></button>
+      <div class="rowbtns">
+        <button id="routineAdd">📋 ルーティンから追加</button>
+        <button id="routineSave">💾 この日を保存</button>
+      </div>
       <div class="daymeta">
         <div class="body4">
           <label>体重(kg)
@@ -218,6 +222,10 @@
     <canvas id="camCanvas"></canvas>
     <div id="camCount">0</div>
     <div id="camPhase" class="camphase">セット1</div>
+    <div class="camadj">
+      <button type="button" id="camMinus" aria-label="1回減らす">−1</button>
+      <button type="button" id="camPlus" aria-label="1回増やす">＋1</button>
+    </div>
   </div>
   <p id="camStatus" class="hint"></p>
   <div class="camrow">
@@ -243,6 +251,12 @@
     <button type="button" id="camDone">完了して入力に反映</button>
     <button type="button" id="camClose">閉じる</button>
   </div>
+</dialog>
+<dialog id="routineDialog">
+  <h3>📋 ルーティン</h3>
+  <p class="note">選ぶと、選択中の日にメニューをまとめて追加します。</p>
+  <ul id="routineList"></ul>
+  <div class="actions"><button type="button" id="routineClose">閉じる</button></div>
 </dialog>
 <dialog id="exDialog">
   <form id="exForm" method="dialog">
@@ -272,10 +286,10 @@
     </div>
   </form>
 </dialog>
-<script src="counter.js?v=10"></script>
-<script src="exercises.js?v=10"></script>
-<script src="game.js?v=10"></script>
-<script src="camera.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="counter.js?v=11"></script>
+<script src="exercises.js?v=11"></script>
+<script src="game.js?v=11"></script>
+<script src="camera.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

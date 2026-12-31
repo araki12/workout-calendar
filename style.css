@@ -119,3 +119,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .camphase { position: absolute; right: 10px; top: 8px; background: rgba(0,0,0,.55); color: #fff; padding: 4px 12px; border-radius: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .camphase.rest { background: #22c55e; }
 #camPhaseBtn.rest { background: #22c55e; box-shadow: none; }
+.rowbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.camadj { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 8px; }
+.camadj button { background: rgba(0,0,0,.55); color: #fff; border: none; font-size: 1.1rem; font-weight: 700; min-width: 52px; padding: 10px 0; }
