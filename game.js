@@ -17,7 +17,7 @@ const title = (id, rarity, name) => ({ id, type: "title", rarity, name });
 
 const DEFAULT_THEME = "theme-classic";
 const ITEMS = [
-  theme(DEFAULT_THEME, "N", "クラシックブルー", { accent: "#2563eb", soft: "#dbeafe", bg: "#f4f5f7" }),
+  theme(DEFAULT_THEME, "N", "ピーチ", { accent: "#ff7a9a", soft: "#ffe3ea", bg: "#fff8f6" }),
   theme("theme-mint", "N", "ミント", { accent: "#0d9488", soft: "#ccfbf1", bg: "#f0fdfa" }),
   theme("theme-sunset", "R", "夕焼け", { accent: "#f97316", soft: "#ffedd5", bg: "#fff7ed" }),
   theme("theme-forest", "R", "フォレスト", { accent: "#16a34a", soft: "#dcfce7", bg: "#f0fdf4" }),
