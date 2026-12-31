@@ -46,5 +46,10 @@ dialog { border: none; border-radius: 12px; padding: 20px; width: min(92vw, 380p
 dialog::backdrop { background: rgba(0,0,0,.4); }
 label { display: block; margin-bottom: 12px; font-size: .9rem; }
 input, select, textarea { width: 100%; padding: 8px; margin-top: 4px; font: inherit; border: 1px solid #ccc; border-radius: 6px; }
-.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.field { margin-bottom: 12px; font-size: .9rem; }
+.stepper { display: grid; grid-template-columns: 48px 1fr 48px; gap: 6px; margin-top: 4px; }
+.stepper button { font-size: 1.3rem; padding: 6px 0; }
+.stepper input { margin-top: 0; text-align: center; font-size: 1.1rem; }
+.body4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.body4 label, .daymeta label { margin-bottom: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }

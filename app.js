@@ -58,6 +58,13 @@ let month = now.getMonth();
 let selected = dateKey(now);
 let editingId = null;
 
+const METRICS = [
+  { key: "weight", input: "bodyweight", label: "体重", unit: "kg" },
+  { key: "fat", input: "bodyfat", label: "体脂肪率", unit: "%" },
+  { key: "muscle", input: "muscle", label: "筋肉量", unit: "kg" },
+  { key: "water", input: "water", label: "水分量", unit: "%" },
+];
+
 const sortedDates = () => Object.keys(data.entries).filter((k) => data.entries[k].length).sort();
 
 function fmtEntry(e) {
@@ -202,19 +209,22 @@ function renderDetail() {
   }
 
   const meta = data.days[selected] || {};
-  $("bodyweight").value = meta.weight ?? "";
+  METRICS.forEach((m) => ($(m.input).value = meta[m.key] ?? ""));
   $("memo").value = meta.memo ?? "";
 }
 
 function saveMeta() {
-  const weight = $("bodyweight").value;
-  const memo = $("memo").value.trim();
-  if (!weight && !memo) delete data.days[selected];
-  else data.days[selected] = { weight: weight ? Number(weight) : undefined, memo };
+  const meta = { memo: $("memo").value.trim() };
+  METRICS.forEach((m) => {
+    const v = $(m.input).value;
+    if (v !== "") meta[m.key] = Number(v);
+  });
+  if (Object.keys(meta).length === 1 && !meta.memo) delete data.days[selected];
+  else data.days[selected] = meta;
   save();
-  renderStats();
+  renderChart();
 }
-$("bodyweight").onchange = saveMeta;
+METRICS.forEach((m) => ($(m.input).onchange = saveMeta));
 $("memo").onchange = saveMeta;
 
 function barRow(label, value, max, color, suffix = "") {
@@ -261,41 +271,61 @@ function renderStats() {
   });
   const weekCount = Math.ceil((new Date(year, month, 1).getDay() + new Date(year, month + 1, 0).getDate()) / 7);
   for (let w = 1; w <= weekCount; w++) box.appendChild(barRow(`第${w}週`, weeks.get(w) || 0, 7, "#2563eb", "日"));
-
-  const pts = Object.entries(data.days)
-    .filter(([k, v]) => k.startsWith(prefix) && v.weight)
-    .sort(([a], [b]) => (a < b ? -1 : 1));
-  const h3 = document.createElement("h4");
-  h3.textContent = "体重の推移";
-  box.appendChild(h3);
-  if (pts.length < 2) {
-    const p = document.createElement("p");
-    p.className = "note";
-    p.textContent = "体重を2日以上記録するとグラフが表示されます。";
-    box.appendChild(p);
-  } else {
-    const ws = pts.map(([, v]) => v.weight);
-    const lo = Math.min(...ws);
-    const hi = Math.max(...ws);
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const coords = pts.map(([k, v]) => {
-      const x = 10 + ((Number(k.slice(8)) - 1) / Math.max(lastDay - 1, 1)) * 280;
-      const y = 10 + (hi === lo ? 40 : ((hi - v.weight) / (hi - lo)) * 80);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    box.insertAdjacentHTML(
-      "beforeend",
-      `<svg viewBox="0 0 300 100" width="100%"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="${coords.join(" ")}"/></svg>
-       <p class="note">${lo}kg 〜 ${hi}kg</p>`,
-    );
-  }
 }
+
+function renderChart() {
+  const box = $("chart");
+  box.innerHTML = "";
+  const m = METRICS.find((x) => x.key === $("metric").value);
+  const prefix = `${year}-${pad(month + 1)}-`;
+  const pts = Object.entries(data.days)
+    .filter(([k, v]) => k.startsWith(prefix) && v[m.key] > 0)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const note = document.createElement("p");
+  note.className = "note";
+  box.appendChild(note);
+  if (!pts.length) {
+    note.textContent = `${year}年${month + 1}月の${m.label}の記録はありません。`;
+    return;
+  }
+  const vals = pts.map(([, v]) => v[m.key]);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const latest = vals[vals.length - 1];
+  note.textContent = `最新 ${latest}${m.unit}（最小 ${lo} / 最大 ${hi}）`;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const pos = pts.map(([k, v]) => [
+    10 + ((Number(k.slice(8)) - 1) / Math.max(lastDay - 1, 1)) * 280,
+    10 + (hi === lo ? 40 : ((hi - v[m.key]) / (hi - lo)) * 80),
+  ]);
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 300 100");
+  svg.setAttribute("width", "100%");
+  const line = document.createElementNS(NS, "polyline");
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", "#2563eb");
+  line.setAttribute("stroke-width", "2");
+  line.setAttribute("points", pos.map((p) => p.join(",")).join(" "));
+  svg.appendChild(line);
+  pos.forEach(([x, y]) => {
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", x);
+    c.setAttribute("cy", y);
+    c.setAttribute("r", 3);
+    c.setAttribute("fill", "#2563eb");
+    svg.appendChild(c);
+  });
+  box.insertBefore(svg, note);
+}
+$("metric").onchange = renderChart;
 
 function render() {
   renderSummary();
   renderCalendar();
   renderDetail();
   renderStats();
+  renderChart();
 }
 
 function shiftMonth(delta) {
@@ -311,6 +341,7 @@ function shiftMonth(delta) {
   renderSummary();
   renderCalendar();
   renderStats();
+  renderChart();
 }
 $("prev").onclick = () => shiftMonth(-1);
 $("next").onclick = () => shiftMonth(1);
@@ -348,19 +379,29 @@ function updateHint() {
 
 $("name").addEventListener("input", () => {
   updateHint();
-  // 過去の種目名が選ばれたら部位も引き継ぐ
+  if (editingId || $("reps").value || $("weight").value) return;
+  // 過去の種目名が選ばれたら部位・重量・回数・セット数を前回値で埋める
   const n = norm($("name").value);
-  const all = sortedDates().reverse();
-  for (const k of all) {
-    const e = data.entries[k].find((x) => norm(x.name) === n);
-    if (e && !editingId && !$("reps").value) {
-      $("category").value = e.category;
-      $("custom").value = e.custom || "";
-      syncCustom();
-      break;
-    }
-    if (e) break;
+  for (const k of sortedDates().reverse()) {
+    const list = data.entries[k].filter((x) => norm(x.name) === n);
+    if (!list.length) continue;
+    const e = list[list.length - 1];
+    $("category").value = e.category;
+    $("custom").value = e.custom || "";
+    $("weight").value = e.weight || "";
+    $("reps").value = e.reps;
+    $("sets").value = e.sets;
+    syncCustom();
+    break;
   }
+});
+
+document.querySelectorAll(".stepper button").forEach((b) => {
+  b.onclick = () => {
+    const input = $(b.dataset.target);
+    const next = (Number(input.value) || 0) + Number(b.dataset.step);
+    input.value = Math.max(Number(b.dataset.min), Math.round(next * 10) / 10);
+  };
 });
 
 function openDialog(entry, id) {
