@@ -116,3 +116,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 496px; margin: 0 auto; padding: 4px; border: none; border-radius: 26px; box-shadow: 0 6px 24px rgba(120, 80, 100, .18); }
 .tabbar button { border-radius: 22px; padding: 6px 0 5px; font-size: .68rem; box-shadow: none; }
 .tabbar button.active { background: var(--soft); }
+.camphase { position: absolute; right: 10px; top: 8px; background: rgba(0,0,0,.55); color: #fff; padding: 4px 12px; border-radius: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.camphase.rest { background: #22c55e; }
+#camPhaseBtn.rest { background: #22c55e; box-shadow: none; }

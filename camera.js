@@ -10,7 +10,6 @@ const CAM_JOINTS = {
   hip: { label: "股関節", minRange: 30, sides: [[11, 23, 25], [12, 24, 26]] },
   shoulder: { label: "肩", minRange: 40, sides: [[23, 11, 13], [24, 12, 14]] },
 };
-const AFTER_SET_COOLDOWN_MS = 4000;
 
 let poseLandmarker = null;
 let poseConnections = [];
@@ -21,8 +20,54 @@ let facing = "user";
 let multi = null;
 let camSets = [];
 let lastVideoTime = -1;
-let cooldownUntil = 0;
 let wakeLock = null;
+let phase = "set"; // "set"=カウント中 / "rest"=休憩中
+let restStart = 0;
+let restTimer = 0;
+let restAlerted = false;
+
+const fmtMmSs = (ms) => {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+};
+
+function renderPhase() {
+  const resting = phase === "rest";
+  $("camPhaseBtn").textContent = resting ? "セット開始" : "休憩開始";
+  $("camPhaseBtn").classList.toggle("rest", resting);
+  $("camPhase").classList.toggle("rest", resting);
+  $("camPhase").textContent = resting ? `休憩 ${fmtMmSs(performance.now() - restStart)}` : `セット${camSets.length + 1}`;
+}
+
+function startRest() {
+  if (multi.reps > 0) camSets.push(multi.reps);
+  multi.resetCount();
+  phase = "rest";
+  restStart = performance.now();
+  restAlerted = false;
+  clearInterval(restTimer);
+  restTimer = setInterval(() => {
+    const target = (Number($("camRest").value) || 0) * 1000;
+    if (target && !restAlerted && performance.now() - restStart >= target) {
+      restAlerted = true;
+      speak("休憩終了。次のセットを始めましょう");
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    renderPhase();
+  }, 250);
+  speak("休憩開始");
+  renderCamCount();
+  renderPhase();
+}
+
+function startSet() {
+  clearInterval(restTimer);
+  phase = "set";
+  multi.resetCount();
+  speak(`セット${camSets.length + 1}、スタート`);
+  renderCamCount();
+  renderPhase();
+}
 
 function newCounter() {
   const joint = $("camJoint").value;
@@ -89,6 +134,7 @@ function speak(text) {
 function renderCamCount() {
   $("camCount").textContent = multi ? multi.reps : 0;
   $("camSets").textContent = camSets.length ? `完了したセット: ${camSets.join(" / ")} 回` : "";
+  renderPhase();
 }
 
 function drawPose(lm) {
@@ -113,16 +159,8 @@ function drawPose(lm) {
 }
 
 function onRep() {
-  const target = Math.max(1, Number($("camTarget").value) || 10);
-  const count = multi.reps;
-  speak(cheerMessage(count, target));
+  speak(cheerMessage(multi.reps));
   if (navigator.vibrate) navigator.vibrate(50);
-  if (count >= target) {
-    camSets.push(count);
-    multi.resetCount();
-    cooldownUntil = performance.now() + AFTER_SET_COOLDOWN_MS;
-    camStatus("セット完了！休憩してください");
-  }
   renderCamCount();
 }
 
@@ -137,9 +175,9 @@ function onFrame() {
     else {
       const angles = jointAngles(lm, video.videoWidth, video.videoHeight);
       if (!Object.keys(angles).length) camStatus("関節が見えません。体の向きやカメラ位置を調整してください");
-      else if (performance.now() < cooldownUntil) camStatus("休憩中…");
+      else if (phase === "rest") camStatus("休憩中…（準備ができたら「セット開始」）");
       else {
-        camStatus("カウント中…");
+        camStatus("カウント中… 限界までどうぞ！");
         if (multi.push(angles)) onRep();
       }
     }
@@ -166,9 +204,9 @@ async function startCamera() {
     await getPose();
     if (!multi) newCounter();
     running = true;
-    $("camToggle").textContent = "停止";
+    $("camToggle").textContent = "カメラ停止";
     wakeLock = (await navigator.wakeLock?.request("screen").catch(() => null)) || null;
-    speak("スタート");
+    if (phase === "set") speak(`セット${camSets.length + 1}、スタート`);
     onFrame();
   } catch (e) {
     stopCamera();
@@ -189,7 +227,7 @@ function stopCamera() {
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  $("camToggle").textContent = "開始";
+  $("camToggle").textContent = "カメラ開始";
   drawPose(null);
 }
 
@@ -198,17 +236,19 @@ function openCamera() {
   const joint = jointOf(name, $("category").value);
   $("camName").textContent = name || "（種目名未入力）";
   $("camJoint").value = joint;
-  $("camTarget").value = Number($("reps").value) || 10;
   camSets = [];
-  cooldownUntil = 0;
+  phase = "set";
+  clearInterval(restTimer);
   newCounter();
   renderCamCount();
+  renderPhase();
   camStatus("全身（または動かす部位）が映るようにスマホを置いて、「開始」を押してください");
   $("camDialog").showModal();
 }
 
 function finishCamera() {
-  if (multi && multi.reps > 0) camSets.push(multi.reps);
+  if (phase === "set" && multi && multi.reps > 0) camSets.push(multi.reps);
+  clearInterval(restTimer);
   stopCamera();
   if (camSets.length) {
     $("reps").value = Math.round(camSets.reduce((s, x) => s + x, 0) / camSets.length);
@@ -231,12 +271,11 @@ function initCamera() {
       await startCamera();
     }
   };
-  $("camSet").onclick = () => {
-    if (multi.reps > 0) camSets.push(multi.reps);
-    multi.resetCount();
-    renderCamCount();
-  };
+  $("camPhaseBtn").onclick = () => (phase === "set" ? startRest() : startSet());
   $("camDone").onclick = finishCamera;
   $("camClose").onclick = () => $("camDialog").close();
-  $("camDialog").addEventListener("close", stopCamera);
+  $("camDialog").addEventListener("close", () => {
+    clearInterval(restTimer);
+    stopCamera();
+  });
 }

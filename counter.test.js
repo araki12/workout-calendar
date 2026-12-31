@@ -43,6 +43,8 @@ assert.strictEqual(m2.reps, 5, "二重カウントしない");
 
 assert.strictEqual(cheerMessage(7, 10), "7。あと3回！");
 assert.strictEqual(cheerMessage(9, 10), "9。あと1回！ラスト！");
+assert.strictEqual(cheerMessage(5), "5。ナイス！");
+assert.strictEqual(cheerMessage(3), "3");
 assert.strictEqual(cheerMessage(10, 10), "目標達成！お疲れさま！");
 
 console.log("ok");

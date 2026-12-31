@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <main>
@@ -217,6 +217,7 @@
     <video id="camVideo" playsinline muted></video>
     <canvas id="camCanvas"></canvas>
     <div id="camCount">0</div>
+    <div id="camPhase" class="camphase">セット1</div>
   </div>
   <p id="camStatus" class="hint"></p>
   <div class="camrow">
@@ -229,16 +230,16 @@
         <option value="shoulder">肩（サイド/フロントレイズ）</option>
       </select>
     </label>
-    <label>目標回数
-      <input id="camTarget" type="number" min="1" value="10" inputmode="numeric">
+    <label>休憩の目安(秒)
+      <input id="camRest" type="number" min="10" step="5" value="90" inputmode="numeric">
     </label>
   </div>
   <label class="check"><input type="checkbox" id="camVoice" checked> 声で応援する</label>
   <p id="camSets" class="note"></p>
   <div class="actions wrap">
     <button type="button" id="camFlip">カメラ切替</button>
-    <button type="button" id="camToggle" class="primary">開始</button>
-    <button type="button" id="camSet">セット終了</button>
+    <button type="button" id="camToggle">カメラ開始</button>
+    <button type="button" id="camPhaseBtn" class="primary">休憩開始</button>
     <button type="button" id="camDone">完了して入力に反映</button>
     <button type="button" id="camClose">閉じる</button>
   </div>
@@ -271,10 +272,10 @@
     </div>
   </form>
 </dialog>
-<script src="counter.js?v=7"></script>
-<script src="exercises.js?v=7"></script>
-<script src="game.js?v=7"></script>
-<script src="camera.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="counter.js?v=9"></script>
+<script src="exercises.js?v=9"></script>
+<script src="game.js?v=9"></script>
+<script src="camera.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

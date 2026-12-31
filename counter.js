@@ -92,7 +92,13 @@ class MultiRepCounter {
   }
 }
 
+// target を省略すると「限界までやる」モード
 function cheerMessage(count, target) {
+  if (!target) {
+    if (count % 10 === 0) return `${count}回！すごい！まだいける！`;
+    if (count % 5 === 0) return `${count}。ナイス！`;
+    return String(count);
+  }
   const left = target - count;
   if (left <= 0) return "目標達成！お疲れさま！";
   if (left === 1) return `${count}。あと1回！ラスト！`;
